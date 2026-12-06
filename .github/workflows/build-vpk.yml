@@ -44,6 +44,40 @@ jobs:
           PY
           bash -n build.sh
 
+
+      - name: Adapt Gangstar startup for Tsubomi kubridge HLE
+        working-directory: source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          init = Path("source/utils/init.c")
+          text = init.read_text()
+          pattern = r'    if \(!module_loaded\("kubridge"\)\) \{.*?    l_success\("kubridge check passed\."\);\n'
+          replacement = '''    // Tsubomi exposes kubridge functions through its internal HLE module.
+              // VitaShell's private module lookup is unavailable in Vita3K.
+              l_info("Tsubomi compatibility: skipping the VitaShell kubridge module-presence check.");
+          '''
+          text, count = re.subn(pattern, replacement, text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Expected kubridge startup guard not found; refusing to patch.")
+          init.write_text(text)
+
+          utils = Path("source/utils/utils.c")
+          text = utils.read_text()
+          pattern = r'SceUID _vshKernelSearchModuleByName\(const char \*, int \*\);\s*bool module_loaded\(const char \* name\) \{.*?\n\}'
+          replacement = '''// Tsubomi does not provide VitaShell's private VSH module-search API.
+          bool module_loaded(const char * name) {
+              (void)name;
+              return false;
+          }'''
+          text, count = re.subn(pattern, replacement, text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Expected VSH module lookup implementation not found; refusing to patch.")
+          utils.write_text(text)
+          PY
+
       - name: Diagnose VitaSDK softfp probe
         run: |
           docker run --rm \
