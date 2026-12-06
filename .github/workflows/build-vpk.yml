@@ -31,7 +31,7 @@ jobs:
         working-directory: source
         run: bash -n build.sh
 
-      - name: Adapt Gangstar startup for Tsubomi kubridge HLE
+      - name: Adapt Gangstar startup and test 255 MiB heap
         working-directory: source
         run: |
           python3 - <<'PY'
@@ -62,6 +62,15 @@ jobs:
           if count != 1:
               raise SystemExit("Expected VSH module lookup implementation not found; refusing to patch.")
           utils.write_text(text)
+
+          main = Path("source/main.c")
+          text = main.read_text()
+          old = "int _newlib_heap_size_user = 256 * 1024 * 1024;"
+          new = "int _newlib_heap_size_user = 255 * 1024 * 1024;"
+          if text.count(old) != 1:
+              raise SystemExit("Expected 256 MiB heap declaration not found exactly once; refusing to patch.")
+          main.write_text(text.replace(old, new, 1))
+          print("Patched newlib heap: 256 MiB -> 255 MiB")
           PY
 
       - name: Diagnose VitaSDK softfp probe
@@ -88,7 +97,7 @@ jobs:
       - name: Upload VPK
         uses: actions/upload-artifact@v4
         with:
-          name: gangstar-rio-vpk
+          name: gangstar-rio-vpk-heap-255mib
           path: source/work/build/gangstar_rio_wip.vpk
           if-no-files-found: error
           retention-days: 14
