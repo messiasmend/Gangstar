@@ -27,23 +27,9 @@ jobs:
       - name: Pull VitaSDK Docker image
         run: docker pull vitasdk/vitasdk-softfp:nightly
 
-      - name: Repair upstream CMake option array
+      - name: Validate upstream build script
         working-directory: source
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("build.sh")
-          lines = p.read_text().splitlines()
-          start = next(i for i, line in enumerate(lines) if "DGANGSTAR_VERTEX_PATCH_CACHE=" in line)
-          end = next(i for i, line in enumerate(lines) if "DGANGSTAR_HOST_OPT_LEVEL=" in line)
-          for i in range(start, end):
-              lines[i] = lines[i].rstrip().rstrip("\\")
-              lines[i] += " \\"
-          lines[end] = lines[end].rstrip().rstrip("\\\\")
-          p.write_text("\n".join(lines) + "\n")
-          PY
-          bash -n build.sh
-
+        run: bash -n build.sh
 
       - name: Adapt Gangstar startup for Tsubomi kubridge HLE
         working-directory: source
@@ -52,7 +38,7 @@ jobs:
           from pathlib import Path
           import re
 
-          init = Path("source/utils/init.c")
+          init = Path("utils/init.c")
           text = init.read_text()
           pattern = r'    if \(!module_loaded\("kubridge"\)\) \{.*?    l_success\("kubridge check passed\."\);\n'
           replacement = '''    // Tsubomi exposes kubridge functions through its internal HLE module.
@@ -64,7 +50,7 @@ jobs:
               raise SystemExit("Expected kubridge startup guard not found; refusing to patch.")
           init.write_text(text)
 
-          utils = Path("source/utils/utils.c")
+          utils = Path("utils/utils.c")
           text = utils.read_text()
           pattern = r'SceUID _vshKernelSearchModuleByName\(const char \*, int \*\);\s*bool module_loaded\(const char \* name\) \{.*?\n\}'
           replacement = '''// Tsubomi does not provide VitaShell's private VSH module-search API.
