@@ -38,7 +38,7 @@ jobs:
           from pathlib import Path
           import re
 
-          init = Path("utils/init.c")
+          init = Path("source/utils/init.c")
           text = init.read_text()
           pattern = r'    if \(!module_loaded\("kubridge"\)\) \{.*?    l_success\("kubridge check passed\."\);\n'
           replacement = '''    // Tsubomi exposes kubridge functions through its internal HLE module.
@@ -50,7 +50,7 @@ jobs:
               raise SystemExit("Expected kubridge startup guard not found; refusing to patch.")
           init.write_text(text)
 
-          utils = Path("utils/utils.c")
+          utils = Path("source/utils/utils.c")
           text = utils.read_text()
           pattern = r'SceUID _vshKernelSearchModuleByName\(const char \*, int \*\);\s*bool module_loaded\(const char \* name\) \{.*?\n\}'
           replacement = '''// Tsubomi does not provide VitaShell's private VSH module-search API.
